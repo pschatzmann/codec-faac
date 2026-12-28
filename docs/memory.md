@@ -1,0 +1,42 @@
+# Memory
+
+All calculations use floating point, so a processor with an FPU is recommended.
+
+## Heap
+
+Heap for the default Arduino configuration (`MAX_CHANNELS` 2) at 44100 Hz, measured on a 64 bit desktop. The input,
+output and PCM buffers (up to 8 kByte each) are not included:
+
+| Format | Encoder | Decoder |
+|--------|---------|---------|
+| AAC-LC mono | 51 kByte | 41 kByte |
+| AAC-LC stereo | 92 kByte | 41 kByte |
+| HE-AAC v1 mono | 128 kByte | 92 kByte |
+| HE-AAC v1 stereo | 187 kByte | 92 kByte |
+| HE-AAC v2 stereo | 187 kByte | 113 kByte |
+
+Static lookup tables come on top: an ESP32 sketch needs about 45 kByte of static RAM in total with the encoder and 92 kByte
+with the decoder.
+
+## Stack
+
+**The codecs also need a big stack**: about 9 kByte for the encoder, 8.5 kByte to decode HE-AAC and 2 kByte to decode
+AAC-LC. This is more than many boards provide by default and a stack overflow leads to a crash:
+
+- ESP32: the default is 8 kByte. Add `SET_LOOP_TASK_STACK_SIZE(16 * 1024);` to your sketch, or use a task with a 16 kByte stack.
+- RP2040 / RP2350: the default is 4 kByte, which is only sufficient to decode AAC-LC. Use a FreeRTOS task with a 16 kByte stack for the rest.
+
+## PSRAM
+
+The heap of encoder and decoder is allocated in PSRAM if it is available. Otherwise the normal heap is used.
+
+- ESP32: activate PSRAM in the Arduino Tools menu (or in menuconfig for ESP-IDF).
+- RP2350: use the [arduino-pico](https://github.com/earlephilhower/arduino-pico) core and select a board with PSRAM. The RP2040 does not support PSRAM.
+
+PSRAM is slower than internal RAM. If the processing is too slow, increase `FAAC_PSRAM_MIN_SIZE` to keep more blocks in
+internal RAM: with e.g. 1000000 PSRAM is only used when the internal RAM is full (ESP32) or not at all (RP2350).
+`FAAC_USE_PSRAM=0` uses the standard `malloc()`, which on the ESP32 can still select PSRAM for bigger blocks.
+
+You can also provide your own allocator by defining both `AllocMemory` and `FreeMemory`.
+
+The stack, the static lookup tables and the buffers of your sketch are not affected by these settings.

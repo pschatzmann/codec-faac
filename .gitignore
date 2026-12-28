@@ -1,0 +1,38 @@
+# Upstream checkout: downloaded by tools/update_original.py
+/original/
+
+# CMake / Arduino / ESP-IDF builds
+build/
+build-*/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+managed_components/
+dependencies.lock
+sdkconfig
+sdkconfig.old
+
+# Compiled files
+*.o
+*.a
+*.so
+*.elf
+*.bin
+*.hex
+*.map
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors / OS
+.vscode/
+.idea/
+.cache/
+*.swp
+*~
+.DS_Store
+
+# Local Claude Code settings
+.claude/settings.local.json
