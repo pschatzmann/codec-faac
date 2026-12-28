@@ -287,8 +287,18 @@ static const uint8_t book_base[12] = { 0, 0, 0, 0, 0, 9, 9, 8, 8, 13, 13, 17 };
 #define HUFF_SUBTREES 200  /* 8-bit prefixes shared by longer codes, all books */
 #define HUFF_SUB_ENTRIES 3206 /* their second-level entries */
 typedef uint16_t HuffEntry; /* len (bits beyond the prefix at level two) | tuple << 4; level one: 0 | subtree << 4 */
+#if FAAC_DYNAMIC_TABLES
+static void *huff_lut_ptr;
+#define huff_lut (*(__typeof__(HuffEntry[12][1 << HUFF_LUT_BITS]) *)huff_lut_ptr)
+#else
 static HuffEntry huff_lut[12][1 << HUFF_LUT_BITS];
+#endif
+#if FAAC_DYNAMIC_TABLES
+static void *huff_sub_ptr;
+#define huff_sub (*(__typeof__(HuffEntry[HUFF_SUB_ENTRIES]) *)huff_sub_ptr)
+#else
 static HuffEntry huff_sub[HUFF_SUB_ENTRIES];
+#endif
 static struct { uint16_t start; uint8_t depth; } huff_subtree[HUFF_SUBTREES];
 
 static uint32_t huff_tuple(int book, int sym)
@@ -611,3 +621,11 @@ faad_status decode_spectral_data(BitReader *bs, ICSInfo *ics, float *spec)
     if (ics->pulse_count) apply_pulses(ics, spec, max_sfb);
     return FAAD_OK;
 }
+
+#if FAAC_DYNAMIC_TABLES
+int faad_alloc_tables_huffman(void)
+{
+  return faac_alloc_table(&huff_lut_ptr, sizeof(huff_lut))
+      && faac_alloc_table(&huff_sub_ptr, sizeof(huff_sub));
+}
+#endif

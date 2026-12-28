@@ -451,6 +451,10 @@ faacEncHandle faacEncOpen(unsigned long sampleRate,
                                   unsigned long *inputSamples,
                                   unsigned long *maxOutputBytes)
 {
+#if FAAC_DYNAMIC_TABLES
+    if (!faac_alloc_tables_fft()) return NULL;
+    if (!faac_alloc_tables_filtbank()) return NULL;
+#endif
     faac_once_run(&shared_tables_once, InitSharedTables);
 
 #ifdef FAAC_STATS

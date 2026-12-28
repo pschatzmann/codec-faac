@@ -32,7 +32,12 @@
  * long slopes sit in one array indexed by ics_info window_shape, so picking a
  * window is address arithmetic, not a pointer select the compiler would unswitch
  * the windowing loops on. */
+#if FAAC_DYNAMIC_TABLES
+static void *window_long_ptr;
+#define window_long (*(__typeof__(float[2][BLOCK_LEN_LONG]) *)window_long_ptr)
+#else
 static float window_long[2][BLOCK_LEN_LONG];
+#endif
 static float sin_window_short[BLOCK_LEN_SHORT];
 static fftfloat mdct_cos[FFT_TBL_LEN];
 static fftfloat mdct_sin[FFT_TBL_LEN];
@@ -365,3 +370,10 @@ void MDCT( float * restrict data, int N, float * restrict work )
         data[N - 1 - n2]     =  unfoldRe;
     }
 }
+
+#if FAAC_DYNAMIC_TABLES
+int faac_alloc_tables_filtbank(void)
+{
+  return faac_alloc_table(&window_long_ptr, sizeof(window_long));
+}
+#endif

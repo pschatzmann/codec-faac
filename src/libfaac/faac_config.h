@@ -98,3 +98,37 @@ static inline void *faac_psram_alloc(size_t size) {
 #if !defined(HAVE_SSE2) && defined(__SSE2__)
 #  define HAVE_SSE2 1
 #endif
+
+/*
+ * Allocate the big lookup tables on the heap when the codec is opened for the first time, so
+ * that they can be in PSRAM. Otherwise they need internal static RAM. They are never released.
+ */
+#ifndef FAAC_DYNAMIC_TABLES
+#  if FAAC_USE_PSRAM && (defined(ESP_PLATFORM) || defined(PICO_RP2350))
+#    define FAAC_DYNAMIC_TABLES 1
+#  else
+#    define FAAC_DYNAMIC_TABLES 0
+#  endif
+#endif
+#if FAAC_DYNAMIC_TABLES
+#  include <stddef.h>
+#  include <stdlib.h>
+#  ifndef AllocMemory
+#    define AllocMemory(size) malloc(size)
+#  endif
+#  ifndef FreeMemory
+#    define FreeMemory(block) free(block)
+#  endif
+/* Returns 0 if there is no memory. Codecs can be opened by different threads at the same time. */
+static inline int faac_alloc_table(void **table, size_t size) {
+  if (__atomic_load_n(table, __ATOMIC_ACQUIRE) != NULL) return 1;
+  void *block = AllocMemory(size);
+  void *expected = NULL;
+  if (block == NULL) return 0;
+  if (!__atomic_compare_exchange_n(table, &expected, block, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+    FreeMemory(block);
+  return 1;
+}
+int faac_alloc_tables_fft(void);
+int faac_alloc_tables_filtbank(void);
+#endif

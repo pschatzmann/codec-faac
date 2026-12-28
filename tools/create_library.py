@@ -10,6 +10,7 @@ located in original/faac.
 - generates faac_config.h and faad_config.h (replace the meson config.h and compiler defines)
   and includes them at the start of each .c file, because Arduino can not pass compiler defines
 - excludes the sources of deactivated features with #if, because Arduino compiles all files
+- allocates the big lookup tables on the heap, so that they can be in PSRAM
 - generates library.properties, CMakeLists.txt (CMake / ESP-IDF) and idf_component.yml
 
 Usage: python3 tools/create_library.py [--original original/faac] [--dest .]
@@ -114,6 +115,73 @@ static inline void *faac_psram_alloc(size_t size) {{
 #    define AllocMemory(size) faac_psram_alloc(size)
 #    define FreeMemory(block) free(block)
 #  endif
+#endif
+"""
+
+# Big lookup tables that are allocated on the heap (PSRAM) instead of using static RAM:
+# library -> file -> (declaration in the original source, [(name, type)], condition)
+DYNAMIC_TABLES = {
+    "libfaac": {
+        "fft.c": [("static fftfloat twiddles[6 * (TW_5 + TW_SHORT + TW_LONG)];",
+                   [("twiddles", "fftfloat[6 * (TW_5 + TW_SHORT + TW_LONG)]")])],
+        "filtbank.c": [("static float window_long[2][BLOCK_LEN_LONG];",
+                        [("window_long", "float[2][BLOCK_LEN_LONG]")])],
+    },
+    "libfaad": {
+        "fft.c": [("static fftfloat twiddles[6 * (TW_5 + TW_SHORT + TW_LONG)];",
+                   [("twiddles", "fftfloat[6 * (TW_5 + TW_SHORT + TW_LONG)]")])],
+        "huffman.c": [("static HuffEntry huff_lut[12][1 << HUFF_LUT_BITS];",
+                       [("huff_lut", "HuffEntry[12][1 << HUFF_LUT_BITS]")]),
+                      ("static HuffEntry huff_sub[HUFF_SUB_ENTRIES];",
+                       [("huff_sub", "HuffEntry[HUFF_SUB_ENTRIES]")])],
+        "imdct.c": [("static float kbd_window_2048[1024];",
+                     [("kbd_window_2048", "float[1024]")]),
+                    ("static float sine_window_2048[1024];",
+                     [("sine_window_2048", "float[1024]")])],
+        "ps.c": [("static float ps_HA[46][8][4], ps_HB[46][8][4];",
+                  [("ps_HA", "float[46][8][4]"), ("ps_HB", "float[46][8][4]")])],
+    },
+}
+# Files that are only compiled if the feature is active
+DYNAMIC_TABLES_CONDITIONS = {"ps.c": "!defined(FAAD_DISABLE_PS)"}
+# Allocate before the tables are calculated: library -> (file, original line, error result)
+DYNAMIC_TABLES_INIT = {
+    "libfaac": ("frame.c", "    faac_once_run(&shared_tables_once, InitSharedTables);\n", "NULL"),
+    "libfaad": ("decoder.c", "    faad_init_global_tables();\n", "FAAD_ERR_NO_MEMORY"),
+}
+
+CONFIG_DYNAMIC_TABLES = """
+/*
+ * Allocate the big lookup tables on the heap when the codec is opened for the first time, so
+ * that they can be in PSRAM. Otherwise they need internal static RAM. They are never released.
+ */
+#ifndef FAAC_DYNAMIC_TABLES
+#  if FAAC_USE_PSRAM && (defined(ESP_PLATFORM) || defined(PICO_RP2350))
+#    define FAAC_DYNAMIC_TABLES 1
+#  else
+#    define FAAC_DYNAMIC_TABLES 0
+#  endif
+#endif
+#if FAAC_DYNAMIC_TABLES
+#  include <stddef.h>
+#  include <stdlib.h>
+#  ifndef AllocMemory
+#    define AllocMemory(size) malloc(size)
+#  endif
+#  ifndef FreeMemory
+#    define FreeMemory(block) free(block)
+#  endif
+/* Returns 0 if there is no memory. Codecs can be opened by different threads at the same time. */
+static inline int faac_alloc_table(void **table, size_t size) {{
+  if (__atomic_load_n(table, __ATOMIC_ACQUIRE) != NULL) return 1;
+  void *block = AllocMemory(size);
+  void *expected = NULL;
+  if (block == NULL) return 0;
+  if (!__atomic_compare_exchange_n(table, &expected, block, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+    FreeMemory(block);
+  return 1;
+}}
+{prototypes}
 #endif
 """
 
@@ -312,6 +380,41 @@ def patch_sources(dest: Path, config: str, conditions: dict):
         file.write_bytes(head.encode() + text + tail.encode())
 
 
+def patch_tables(dest: Path, config: Path, prefix: str):
+    """Allocates the big lookup tables dynamically (if FAAC_DYNAMIC_TABLES is active)"""
+    def replace(file: Path, old: str, new: str):
+        text = file.read_bytes()
+        if text.count(old.encode()) != 1:
+            sys.exit(f"{dest.name}/{file.name}: '{old.strip()}' not found: the script must be adapted")
+        file.write_bytes(text.replace(old.encode(), new.encode()))
+
+    prototypes, calls = [], []
+    for name, declarations in DYNAMIC_TABLES[dest.name].items():
+        tables = []
+        for declaration, entries in declarations:
+            code = "#if FAAC_DYNAMIC_TABLES\n"
+            for table, type_name in entries:
+                code += f"static void *{table}_ptr;\n"
+                code += f"#define {table} (*(__typeof__({type_name}) *){table}_ptr)\n"
+                tables.append(table)
+            replace(dest / name, declaration, code + f"#else\n{declaration}\n#endif")
+        function = f"{prefix}alloc_tables_{Path(name).stem}"
+        condition = DYNAMIC_TABLES_CONDITIONS.get(name)
+        test = "#if FAAC_DYNAMIC_TABLES" + (f" && {condition}" if condition else "")
+        allocations = "\n      && ".join(
+            f"faac_alloc_table(&{t}_ptr, sizeof({t}))" for t in tables)
+        with (dest / name).open("ab") as out:
+            out.write(f"\n{test}\nint {function}(void)\n{{\n  return {allocations};\n}}\n#endif\n".encode())
+        prototypes.append(f"int {function}(void);")
+        call = f"    if (!{function}()) return {DYNAMIC_TABLES_INIT[dest.name][2]};\n"
+        calls.append(f"#if {condition}\n{call}#endif\n" if condition else call)
+
+    name, line, _ = DYNAMIC_TABLES_INIT[dest.name]
+    replace(dest / name, line, "#if FAAC_DYNAMIC_TABLES\n" + "".join(calls) + "#endif\n" + line)
+    with config.open("a") as out:
+        out.write(CONFIG_DYNAMIC_TABLES.format(prototypes="\n".join(prototypes)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -347,6 +450,11 @@ def main():
         library="libfaad3", version=version, prefix="faad_"))
     patch_sources(src / "libfaac", "faac_config.h", ENCODER_CONDITIONS)
     patch_sources(src / "libfaad", "faad_config.h", decoder_conditions)
+
+    # newer upstream versions can store the tables in flash: then this is not needed
+    if not any(b"FAAC_CONST_TABLES" in f.read_bytes() for f in src.rglob("*.c")):
+        patch_tables(src / "libfaac", src / "libfaac" / "faac_config.h", "faac_")
+        patch_tables(src / "libfaad", src / "libfaad" / "faad_config.h", "faad_")
 
     for name in ("COPYING", "AUTHORS", "ChangeLog"):
         shutil.copy2(original / name, dest / name)

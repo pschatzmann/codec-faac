@@ -47,7 +47,12 @@
 #define TW_OFFSET(logm) (6 * ((logm) == FFT_LOGM_SHORT ? 0 : TW_SHORT))
 #endif
 
+#if FAAC_DYNAMIC_TABLES
+static void *twiddles_ptr;
+#define twiddles (*(__typeof__(fftfloat[6 * (TW_5 + TW_SHORT + TW_LONG)]) *)twiddles_ptr)
+#else
 static fftfloat twiddles[6 * (TW_5 + TW_SHORT + TW_LONG)];
+#endif
 
 void fft_init(void)
 {
@@ -428,5 +433,12 @@ void fft480(float * restrict x, float * restrict y)
             yi[out_idx] = t1_i[k1][k2];
         }
     }
+}
+#endif
+
+#if FAAC_DYNAMIC_TABLES
+int faad_alloc_tables_fft(void)
+{
+  return faac_alloc_table(&twiddles_ptr, sizeof(twiddles));
 }
 #endif

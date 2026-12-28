@@ -21,8 +21,18 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+#if FAAC_DYNAMIC_TABLES
+static void *kbd_window_2048_ptr;
+#define kbd_window_2048 (*(__typeof__(float[1024]) *)kbd_window_2048_ptr)
+#else
 static float kbd_window_2048[1024];
+#endif
+#if FAAC_DYNAMIC_TABLES
+static void *sine_window_2048_ptr;
+#define sine_window_2048 (*(__typeof__(float[1024]) *)sine_window_2048_ptr)
+#else
 static float sine_window_2048[1024];
+#endif
 static float kbd_window_256[128];
 static float sine_window_256[128];
 
@@ -252,3 +262,11 @@ void imdct_window(struct faad_decoder *dec, uint8_t window_sequence, uint8_t win
 #endif
     imdct_window_1024(dec, window_sequence, window_shape, prev_shape, overlap, spec, out_pcm);
 }
+
+#if FAAC_DYNAMIC_TABLES
+int faad_alloc_tables_imdct(void)
+{
+  return faac_alloc_table(&kbd_window_2048_ptr, sizeof(kbd_window_2048))
+      && faac_alloc_table(&sine_window_2048_ptr, sizeof(sine_window_2048));
+}
+#endif

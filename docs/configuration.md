@@ -16,6 +16,7 @@ Define these before compiling (e.g. via `build_opt.h` or `-D...`) to override th
 | `FAAD_ENABLE_DAB` | undefined | Decoder: define it to support DAB+ on Arduino and ESP-IDF |
 | `FAAC_USE_PSRAM` | 1 | Allocate the codec state in PSRAM if available (ESP32, RP2350): see [PSRAM](memory.md#psram) |
 | `FAAC_PSRAM_MIN_SIZE` | 4096 | Smaller blocks stay in internal RAM |
+| `FAAC_DYNAMIC_TABLES` | 1 on ESP32 and RP2350, otherwise 0 | Allocate the big lookup tables on the heap (PSRAM) instead of using static RAM |
 | `FAAC_NO_CONST_TABLES` | undefined | Calculate the lookup tables in RAM instead of storing them in flash. No effect with 3.1.2: see [Versions and Restrictions](versions.md) |
 
 ## CMake

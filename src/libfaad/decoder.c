@@ -788,6 +788,14 @@ FAADAPI faad_status faad_decoder_open(const faad_config *config,
         || ((asc_buf == NULL) != (asc_len == 0))
         || (resolved.stream_format == FAAD_STREAM_RAW && !asc_len))
         return FAAD_ERR_INVALID_ARGUMENT;
+#if FAAC_DYNAMIC_TABLES
+    if (!faad_alloc_tables_fft()) return FAAD_ERR_NO_MEMORY;
+    if (!faad_alloc_tables_huffman()) return FAAD_ERR_NO_MEMORY;
+    if (!faad_alloc_tables_imdct()) return FAAD_ERR_NO_MEMORY;
+#if !defined(FAAD_DISABLE_PS)
+    if (!faad_alloc_tables_ps()) return FAAD_ERR_NO_MEMORY;
+#endif
+#endif
     faad_init_global_tables();
     faad_decoder *dec = AllocMemory(sizeof(*dec));
     if (!dec) return FAAD_ERR_NO_MEMORY;

@@ -73,7 +73,14 @@ static const int8_t ps_f_center_34[32] = { 2, 6, 10, 14, 18, 22, 26, 30, 34, -10
 static float ps_split8_g0[8][7][2], ps_split12_g0[12][7][2], ps_split8_g1[8][7][2], ps_split4_g2[4][7][2];
 static float ps_phi_fract[2][50][2];
 static float ps_q_fract[2][50][3][2];
+#if FAAC_DYNAMIC_TABLES
+static void *ps_HA_ptr;
+#define ps_HA (*(__typeof__(float[46][8][4]) *)ps_HA_ptr)
+static void *ps_HB_ptr;
+#define ps_HB (*(__typeof__(float[46][8][4]) *)ps_HB_ptr)
+#else
 static float ps_HA[46][8][4], ps_HB[46][8][4];
+#endif
 static void ps_init_band_maps(void);
 
 static void ps_init_split_filters(void)
@@ -800,3 +807,11 @@ void ps_slot(struct faad_decoder *dec, int n, float X[64][2], float L[64][2], fl
 }
 
 #endif /* FAAD_DISABLE_PS */
+
+#if FAAC_DYNAMIC_TABLES && !defined(FAAD_DISABLE_PS)
+int faad_alloc_tables_ps(void)
+{
+  return faac_alloc_table(&ps_HA_ptr, sizeof(ps_HA))
+      && faac_alloc_table(&ps_HB_ptr, sizeof(ps_HB));
+}
+#endif

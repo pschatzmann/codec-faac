@@ -15,8 +15,10 @@ output and PCM buffers (up to 8 kByte each) are not included:
 | HE-AAC v1 stereo | 187 kByte | 92 kByte |
 | HE-AAC v2 stereo | 187 kByte | 113 kByte |
 
-Static lookup tables come on top: an ESP32 sketch needs about 45 kByte of static RAM in total with the encoder and 80 kByte
-with the decoder (92 kByte with `FAAD_ENABLE_DAB`).
+Lookup tables come on top. On the ESP32 and RP2350 the big ones (13 kByte for the encoder and 37 kByte for the decoder) are
+allocated on the heap when the codec is opened for the first time, so that they can be in PSRAM. They are shared by all
+instances and never released. A simple ESP32 sketch then needs about 32 kByte of static RAM in total with the encoder and
+42 kByte with the decoder (12 kByte more with `FAAD_ENABLE_DAB`). On other processors all tables use static RAM.
 
 ## Stack
 
@@ -28,7 +30,11 @@ AAC-LC. This is more than many boards provide by default and a stack overflow le
 
 ## PSRAM
 
-The heap of encoder and decoder is allocated in PSRAM if it is available. Otherwise the normal heap is used.
+The heap of encoder and decoder and the big lookup tables are allocated in PSRAM if it is available. Otherwise the normal
+heap is used.
+
+With PSRAM you can use the encoder and the decoder together with WiFi on a regular ESP32: about 130 kByte of internal RAM were
+still free in a test with both codecs open at 44100 Hz stereo. Without PSRAM there is not enough memory for this.
 
 - ESP32: activate PSRAM in the Arduino Tools menu (or in menuconfig for ESP-IDF).
 - RP2350: use the [arduino-pico](https://github.com/earlephilhower/arduino-pico) core and select a board with PSRAM. The RP2040 does not support PSRAM.
@@ -39,4 +45,4 @@ internal RAM: with e.g. 1000000 PSRAM is only used when the internal RAM is full
 
 You can also provide your own allocator by defining both `AllocMemory` and `FreeMemory`.
 
-The stack, the static lookup tables and the buffers of your sketch are not affected by these settings.
+The stack, the small lookup tables and the buffers of your sketch are not affected by these settings.
