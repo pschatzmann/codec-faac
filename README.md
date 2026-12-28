@@ -15,6 +15,12 @@ It provides both an AAC encoder and an AAC decoder:
 
 The license is LGPL 2.1 or later – see [COPYING](COPYING). The use of AAC may require patent royalties.
 
+## Recommended Usage
+
+I recommend to use this library together with the [Arduino Audio Tools](https://github.com/pschatzmann/arduino-audio-tools), so that you can
+easily combine the codec with different audio sources and sinks (e.g. I2S, files or URLs) instead of calling the C API directly.
+Further information can be found in the [Wiki on Encoding and Decoding of Audio](https://github.com/pschatzmann/arduino-audio-tools/wiki/Encoding-and-Decoding-of-Audio).
+
 ## Documentation
 
 | Document | Content |
