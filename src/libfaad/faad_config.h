@@ -75,9 +75,14 @@ static inline void *faac_psram_alloc(size_t size) {
  *  FAAD_DISABLE_SBR     - no HE-AAC v1 and v2 (Spectral Band Replication)
  *  FAAD_DISABLE_PS      - no HE-AAC v2 (Parametric Stereo)
  *  FAAD_DISABLE_DRC     - no dynamic range control
- *  FAAD_DISABLE_DAB     - no DAB+ (960 sample frames)
+ *  FAAD_ENABLE_DAB      - support DAB+ (960 sample frames) on microcontrollers
+ *  FAAD_DISABLE_DAB     - no DAB+: this is the default on microcontrollers
  *  FAAD_DISABLE_DOWNMIX - no downmixing (after 3.1.2)
  */
+/* DAB+ needs about 12 kByte of static RAM for its lookup tables, which is missing e.g. for WiFi */
+#if (defined(ARDUINO) || defined(ESP_PLATFORM)) && !defined(FAAD_ENABLE_DAB) && !defined(FAAD_DISABLE_DAB)
+#  define FAAD_DISABLE_DAB 1
+#endif
 #if (defined(FAAD_DISABLE_SBR) || MAX_CHANNELS < 2) && !defined(FAAD_DISABLE_PS)
 #  define FAAD_DISABLE_PS 1
 #endif

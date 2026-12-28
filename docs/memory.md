@@ -15,12 +15,12 @@ output and PCM buffers (up to 8 kByte each) are not included:
 | HE-AAC v1 stereo | 187 kByte | 92 kByte |
 | HE-AAC v2 stereo | 187 kByte | 113 kByte |
 
-Static lookup tables come on top: an ESP32 sketch needs about 45 kByte of static RAM in total with the encoder and 92 kByte
-with the decoder.
+Static lookup tables come on top: an ESP32 sketch needs about 45 kByte of static RAM in total with the encoder and 80 kByte
+with the decoder (92 kByte with `FAAD_ENABLE_DAB`).
 
 ## Stack
 
-**The codecs also need a big stack**: about 9 kByte for the encoder, 8.5 kByte to decode HE-AAC and 2 kByte to decode
+**The codecs also need a big stack**: about 10 kByte for the encoder, 9 kByte to decode HE-AAC and 2.5 kByte to decode
 AAC-LC. This is more than many boards provide by default and a stack overflow leads to a crash:
 
 - ESP32: the default is 8 kByte. Add `SET_LOOP_TASK_STACK_SIZE(16 * 1024);` to your sketch, or use a task with a 16 kByte stack.

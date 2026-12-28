@@ -11,7 +11,7 @@ It provides both an AAC encoder and an AAC decoder:
 | Library | Header | Functionality |
 |---------|--------|---------------|
 | libfaac | `faac.h` | Encoder: AAC-LC, HE-AAC v1 (SBR) and optionally HE-AAC v2 (PS) to ADTS or raw AAC |
-| libfaad3 | `faad3.h` | Decoder: AAC-LC, HE-AAC v1 (SBR), HE-AAC v2 (PS) and DAB+ from ADTS or raw AAC |
+| libfaad3 | `faad3.h` | Decoder: AAC-LC, HE-AAC v1 (SBR), HE-AAC v2 (PS) and optionally DAB+ from ADTS or raw AAC |
 
 The license is LGPL 2.1 or later – see [COPYING](COPYING). The use of AAC may require patent royalties.
 

@@ -12,7 +12,8 @@ Define these before compiling (e.g. via `build_opt.h` or `-D...`) to override th
 | `FAAD_DISABLE_SBR` | undefined | Decoder: no HE-AAC v1 and v2 |
 | `FAAD_DISABLE_PS` | undefined | Decoder: no HE-AAC v2 |
 | `FAAD_DISABLE_DRC` | undefined | Decoder: no dynamic range control |
-| `FAAD_DISABLE_DAB` | undefined | Decoder: no DAB+ (960 sample frames) |
+| `FAAD_DISABLE_DAB` | 1 on Arduino and ESP-IDF, otherwise undefined | Decoder: no DAB+ (960 sample frames), saves about 12 kByte of static RAM |
+| `FAAD_ENABLE_DAB` | undefined | Decoder: define it to support DAB+ on Arduino and ESP-IDF |
 | `FAAC_USE_PSRAM` | 1 | Allocate the codec state in PSRAM if available (ESP32, RP2350): see [PSRAM](memory.md#psram) |
 | `FAAC_PSRAM_MIN_SIZE` | 4096 | Smaller blocks stay in internal RAM |
 | `FAAC_NO_CONST_TABLES` | undefined | Calculate the lookup tables in RAM instead of storing them in flash. No effect with 3.1.2: see [Versions and Restrictions](versions.md) |
